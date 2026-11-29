@@ -103,7 +103,7 @@ end
 local function Toggle() if ns.Toggle then ns.Toggle() end end
 DoudProfessions_Toggle = Toggle
 SLASH_DOUDPROFESSIONS1, SLASH_DOUDPROFESSIONS2 = "/dprof", "/doudprofessions"
-SlashCmdList.DOUDPROFESSIONS = Toggle
+SlashCmdList.DOUDPROFESSIONS = Toggle   -- GuildPrices.lua replaces it with one that also takes "guildtest"
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")

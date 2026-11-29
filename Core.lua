@@ -1,11 +1,10 @@
 -- Professions: a "Professions" tab on Blizzard's profession window (Blizzard_Professions, lazy-loaded) + a minimap button
--- opens a wide window (the full journal's size) with its own tabs, one file each: Recipes, Alts, Wealth, Sales, Item stats, Disenchant, Vendor, Flip, Arbitrage, Crates, Writs, Cooldowns.
--- Right-click a row of Alts / Wealth / Sales / Item stats / Vendor: delete it (asks first).
+-- opens a wide window (the full journal's size) with its own tabs, one file each: Recipes, Materials, Wealth, Disenchant, Flip, Arbitrage, Crates, Writs, Cooldowns, T0.5.
+-- Right-click a row of Wealth: delete it (asks first).
 -- Tab files add { name, build = fn(page), shown = fn() (optional: false hides the tab) } to ns.tabs and listen through ns.On;
 -- page.Refresh (if set) runs on show.
 -- Settings (ProfessionsDB, account-wide): chars["Name-Realm"] = { class, profs = { {name, rank, max} }, profsAt,
--- money = { ["YYYY-MM-DD"] = copper (last seen that day) } }, sales = { {t, char, kind, item, count, money} },
--- vendor = { {t, char, kind = buy/buyback/repair, item (link), count, cost, vendor, note} } (Vendor tab),
+-- money = { ["YYYY-MM-DD"] = copper (last seen that day) } },
 -- fav[recipeID] / hidden[recipeID] = true (Recipes tab), mine = true (Recipes tab "My professions" filter on), hideUnknown = true (Recipes tab "Hide unknown": recipes nobody knows left out), scanned[recipeID] = recipe read from an open trade skill (Data.lua format), pos = window position,
 -- deIgnore[itemID] = true / deBound / deAuto / deObs["quality:ilvl/5"] = { n, [itemID] = times } (Disenchant tab).
 local _, FT = ...
@@ -614,7 +613,7 @@ local function MinimapButton()
 end
 
 function ns.OnLoad()
-    ns.db = FT.InitDB("ProfessionsDB", { chars = {}, sales = {}, vendor = {}, scanned = {}, fav = {}, hidden = {}, deIgnore = {}, deObs = {} })
+    ns.db = FT.InitDB("ProfessionsDB", { chars = {}, scanned = {}, fav = {}, hidden = {}, deIgnore = {}, deObs = {} })
     AddBlizzardTab()     -- already loaded (another addon opened it first)
     MinimapButton()
 end

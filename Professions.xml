@@ -2,16 +2,16 @@
     <Script file="Core.lua"/>
     <Script file="Data.lua"/>
     <Script file="Recipes.lua"/>
+    <Script file="GuildPrices.lua"/>
     <Script file="Alts.lua"/>
+    <Script file="Materials.lua"/>
     <Script file="Wealth.lua"/>
-    <Script file="Sales.lua"/>
-    <Script file="Stats.lua"/>
     <Script file="Disenchant.lua"/>
     <Script file="CraftInfo.lua"/>
-    <Script file="Vendor.lua"/>
     <Script file="Flip.lua"/>
     <Script file="Arbitrage.lua"/>
     <Script file="Crates.lua"/>
     <Script file="Writs.lua"/>
     <Script file="Cooldowns.lua"/>
+    <Script file="T05.lua"/>
 </Ui>

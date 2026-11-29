@@ -20,6 +20,7 @@ local function VendorPrice(id)
     local api = API()
     return api and api.GetVendorPriceByItemID(CALLER, id) or ns.VendorPrices[id]
 end
+ns.VendorPrice = VendorPrice
 -- a reagent's unit cost: vendor price, else the AH price
 function ns.ReagentPrice(id) return VendorPrice(id) or ns.AHPrice(id) end
 -- days since Auctionator saw the item on the AH (nil: never or over 21 days)
