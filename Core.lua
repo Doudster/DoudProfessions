@@ -422,6 +422,13 @@ local function Build()
     local tb = CreateFrame("Frame", nil, f)
     tb:SetPoint("TOPLEFT"); tb:SetPoint("TOPRIGHT", -28, 0); tb:SetHeight(22)
     tb:EnableMouse(true); tb:RegisterForDrag("LeftButton")
+    -- "last sync 5 min", ours or a guildmate's; on the title's own frame (the template's border frame covers f's layers)
+    local tc = type(f.TitleContainer) == "table" and f.TitleContainer or tb
+    if tc == tb then tb:SetFrameLevel(f:GetFrameLevel() + 10) end
+    local sync = tc:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sync:SetPoint("RIGHT", f, "TOPRIGHT", -34, -11)
+    local function Sync() if ns.SyncText then sync:SetText(ns.SyncText()) end end
+    C_Timer.NewTicker(30, function() if f:IsShown() then Sync() end end)
     tb:SetScript("OnDragStart", function() f:StartMoving() end)
     tb:SetScript("OnDragStop", function()
         f:StopMovingOrSizing()
@@ -450,6 +457,7 @@ local function Build()
             if on then if not tab.nobar then prev = b end elseif current == i then current = 1 end
         end
         Select(current or 1)
+        Sync()
     end)
 end
 

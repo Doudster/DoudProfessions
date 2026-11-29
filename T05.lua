@@ -1,7 +1,7 @@
 -- T0.5 tab: every item and gold cost of the dungeon set (Tier 0.5) quest chain, per part and quest, with AH prices
 -- (Auctionator). Steps and amounts from method.gg's WoW: Forever guide (2026-11-28); item IDs from cmangos classic.
 -- Tier 0 pieces are the player's class's (wrist / belt / gloves BoE, the rest BoP dungeon drops). Farmed quest items and
--- drops have no price ("Hide quest items": db.t05HideQuest). Rows grouped under a header per part. Shift+click searches the AH.
+-- drops have no price ("Hide quest items": db.t05HideQuest; "Ignore Tier 0 gear": db.t05NoGear, left out of totals too). Rows grouped under a header per part. Shift+click searches the AH.
 local _, FT = ...
 FT.Module("Professions", function(...)
 local ADDON, ns = ...
@@ -63,11 +63,11 @@ function ns.T05Rows()
     local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
     local rows = {}
     for i, s in ipairs(STEPS) do
-        local id = s[3]
+        local id, gear = s[3], type(s[3]) == "string" and s[3]:sub(1, 2) == "t0"
         if id == "blood" then id = horde and 22381 or 21928
         elseif type(id) == "string" then id = t0[tonumber(id:sub(3))] end
         local unit = s[5] == "ah" and ns.AHPrice(id) or type(s[5]) == "number" and s[5] or nil
-        rows[#rows + 1] = { order = s[1] * 1000 + i, part = s[1], quest = s[2], id = id, qty = s[4], kind = s[5], note = s[6],
+        rows[#rows + 1] = { order = s[1] * 1000 + i, part = s[1], quest = s[2], id = id, qty = s[4], kind = s[5], note = s[6], gear = gear,
             unit = unit, total = unit and unit * s[4] }
     end
     return rows
@@ -75,12 +75,15 @@ end
 
 local function Unpriced(r) return r.kind == "farm" or r.kind == "drop" end
 
--- rows + one header per part (pinned above its rows, Total = the part's cost); hideQuest drops farm / drop rows
-function ns.T05List(hideQuest)
+-- rows + one header per part (pinned above its rows, Total = the part's cost); hideQuest drops farm / drop rows,
+-- noGear drops the Tier 0 pieces (listed and counted: you bring your own)
+function ns.T05List(hideQuest, noGear)
     local list, sum = {}, {}
     for _, r in ipairs(ns.T05Rows()) do
-        sum[r.part] = (sum[r.part] or 0) + (r.total or 0)
-        if not (hideQuest and Unpriced(r)) then list[#list + 1] = r end
+        if not (noGear and r.gear) then
+            sum[r.part] = (sum[r.part] or 0) + (r.total or 0)
+            if not (hideQuest and Unpriced(r)) then list[#list + 1] = r end
+        end
     end
     for p in ipairs(PARTS) do list[#list + 1] = { hdr = true, part = p, total = sum[p] or 0 } end
     return list, sum
@@ -136,16 +139,20 @@ table.insert(ns.tabs, { name = "T0.5", build = function(page)
         cards[i] = c
     end
     page.cards = cards
-    local kb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-    kb:SetSize(24, 24); kb:SetPoint("TOPLEFT", cards[#cards], "TOPRIGHT", 10, -11)
-    kb:SetChecked(ns.db.t05HideQuest and true or false)
-    kb:SetScript("OnClick", function(self) ns.db.t05HideQuest = self:GetChecked() and true or nil; page.Refresh() end)
-    local kl = page:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    kl:SetPoint("LEFT", kb, "RIGHT", 0, 1); kl:SetText("Hide quest items")
-    page.hideBox = kb
+    local function Box(key, label, y)
+        local kb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+        kb:SetSize(22, 22); kb:SetPoint("TOPLEFT", cards[#cards], "TOPRIGHT", 10, y)
+        kb:SetChecked(ns.db[key] and true or false)
+        kb:SetScript("OnClick", function(self) ns.db[key] = self:GetChecked() and true or nil; page.Refresh() end)
+        local kl = page:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        kl:SetPoint("LEFT", kb, "RIGHT", 0, 1); kl:SetText(label)
+        return kb
+    end
+    page.hideBox = Box("t05HideQuest", "Hide quest items", 0)
+    page.gearBox = Box("t05NoGear", "Ignore Tier 0 gear", -23)
 
     page.Refresh = function()
-        local list, sum = ns.T05List(ns.db.t05HideQuest)
+        local list, sum = ns.T05List(ns.db.t05HideQuest, ns.db.t05NoGear)
         t:SetRows(list)
         local all = 0
         for i = 1, #PARTS do all = all + (sum[i] or 0); cards[i].value:SetText(ns.Money(sum[i] or 0)) end

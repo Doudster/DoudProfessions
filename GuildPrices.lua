@@ -4,9 +4,11 @@
 --   "H<day>"                       hello: my newest price day (login, AH closed). A mate with newer prices answers with
 --                                  them (random 1-6s delay, dropped if another mate answers first); a mate who is
 --                                  behind says its own H back so the sender answers it too.
---   "D<day> id:price id:price ..." prices (copper) seen that day.
+--   "D<day>@<time> id:price ..."  prices (copper) seen that day; time = the sender's newest scan, its own or relayed
+--                                  (v1.3.0 sent no @time; old clients skip it).
 -- ProfessionsDB.guild[id] = { price, day } (mates' prices, kept 21 days like Auctionator), ProfessionsDB.priceIds[id] = true
--- (every item the module ever priced or received: what we share). Only what this module prices goes out, not the whole scan.
+-- (every item the module ever priced or received: what we share), ProfessionsDB.guildScan = newest
+-- mate scan time received. Item tooltips get a "Guild price" line when a mate's price is newer than Auctionator's. Only what this module prices goes out, not the whole scan.
 local _, FT = ...
 FT.Module("Professions", function(...)
 local ADDON, ns = ...
@@ -37,6 +39,25 @@ function ns.PriceAge(id)
     if not Guild(id) then return localAge(id) end
     local _, day = Best(id)
     return day and Today() - day
+end
+
+-- newest Auctionator scan time (its saved scan stamps, local time())
+local SCANS = { "TimeOfLastBrowseScan", "TimeOfLastReplicateScan", "TimeOfLastGetAllScan" }
+local function OwnScan()
+    local v, best = AUCTIONATOR_SAVEDVARS, 0
+    if type(v) == "table" then for _, k in ipairs(SCANS) do if type(v[k]) == "number" and v[k] > best then best = v[k] end end end
+    return best
+end
+local function ScanTime() return math.max(OwnScan(), ns.db and ns.db.guildScan or 0) end
+-- "last sync 5 min" (+ "guild" when a mate's scan is the newest) for the window header
+function ns.SyncText()
+    local own, best = OwnScan(), ScanTime()
+    if best == 0 then return "|cffff4040last sync never|r" end
+    local d = math.max(0, time() - best)
+    local col = d > 3600 and "|cffff4040" or d > 1800 and "|cffff9900" or "|cff909090"
+    local n, u = math.max(1, math.floor(d / 60)), "min"
+    if d >= 86400 then n, u = math.floor(d / 86400), "day" elseif d >= 3600 then n, u = math.floor(d / 3600), "hour" end
+    return ("%slast sync %d %s%s%s|r"):format(col, n, u, u ~= "min" and n ~= 1 and "s" or "", best > own and " (guild)" or "")
 end
 
 local newest = 0    -- newest price day we hold
@@ -70,10 +91,12 @@ function ns.GuildSendSince(t, dry)
             items = items + 1
         end
     end
+    local st = ScanTime()
+    local head = st > 0 and "@" .. st or ""
     for day, list in pairs(byDay) do
-        local m = "D" .. day
+        local m = "D" .. day .. head
         for _, e in ipairs(list) do
-            if #m + #e + 1 > 250 then Out(m); m = "D" .. day end
+            if #m + #e + 1 > 250 then Out(m); m = "D" .. day .. head end
             m = m .. " " .. e
         end
         Out(m)
@@ -114,11 +137,14 @@ function ns.GuildReceive(msg, sender)
         return
     end
     if day >= newest then since = nil end     -- a mate as fresh as us is answering
+    local got
     for sid, sp in rest:gmatch("(%d+):(%d+)") do
         local id, p = tonumber(sid), tonumber(sp)
         local _, mine = Best(id)
-        if p > 0 and (not mine or day > mine) then ns.db.guild[id] = { p, day }; ns.db.priceIds[id] = true end
+        if p > 0 and (not mine or day > mine) then ns.db.guild[id] = { p, day }; ns.db.priceIds[id] = true; got = true end
     end
+    local st = tonumber(rest:match("^@(%d+)"))
+    if got and st and st <= time() + 3600 and st > (ns.db.guildScan or 0) then ns.db.guildScan = st end
     if day > newest then newest = day end
     if selfTest then
         local n, items = ns.GuildSendSince(-1, true)
@@ -169,6 +195,22 @@ ns.On("PLAYER_ENTERING_WORLD", function()
     C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
     C_Timer.After(15, Hello)
 end)
+
+-- item tooltips: a "Guild price" line when a mate's price is newer than ours (Auctionator's own line stays)
+function ns.GuildTip(tip, id)
+    local g = Guild(id)
+    if not g then return end
+    local p, day = Best(id)
+    if day ~= g[2] or p ~= g[1] then return end
+    local d = Today() - day
+    tip:AddDoubleLine("Guild price", ns.Money(p) .. (d <= 0 and " (today)" or d == 1 and " (1 day old)" or " (" .. d .. " days old)"),
+        1, 0.82, 0, 1, 1, 1)
+end
+if TooltipDataProcessor and Enum and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
+        if data and data.id and ns.db and ns.db.guild then pcall(ns.GuildTip, tip, data.id) end
+    end)
+end
 
 -- /dprof here too (Doud's UI has no slash of its own; in the standalone this replaces the Shim's toggle-only one)
 SLASH_DOUDPROFESSIONS1, SLASH_DOUDPROFESSIONS2 = "/dprof", "/doudprofessions"

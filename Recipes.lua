@@ -263,21 +263,9 @@ ns.SkillIcons = ICONS
 local QMARK = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- filter button groups: crafting, gathering, other (unlisted skills join "other")
 local GROUPS = { { 171, 164, 185, 333, 202, 165, 197 }, { 182, 186, 393 }, { 129, 40 } }
-local SYNC = { "TimeOfLastBrowseScan", "TimeOfLastReplicateScan", "TimeOfLastGetAllScan" }
 local function SpellIcon(id)
     local ok, ic = pcall(function() return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id) or GetSpellTexture and GetSpellTexture(id) end)
     return ok and ic or nil
-end
--- "last sync 5 min" from Auctionator's newest scan time
-local function SyncText()
-    local v, best = AUCTIONATOR_SAVEDVARS, 0
-    if type(v) == "table" then for _, k in ipairs(SYNC) do if type(v[k]) == "number" and v[k] > best then best = v[k] end end end
-    if best == 0 then return "|cffff4040last sync never|r" end
-    local d = math.max(0, time() - best)
-    local col = d > 3600 and "|cffff4040" or d > 1800 and "|cffff9900" or "|cff909090"
-    local n, u = math.max(1, math.floor(d / 60)), "min"
-    if d >= 86400 then n, u = math.floor(d / 86400), "day" elseif d >= 3600 then n, u = math.floor(d / 3600), "hour" end
-    return ("%slast sync %d %s%s|r"):format(col, n, u, u ~= "min" and n ~= 1 and "s" or "")
 end
 -- column widths (star, skill-up, Recipe, Craft cost, Sell, Margin, Margin %): the window is sized to fit the table
 -- (+ 14 scrollbar) with the page's 12px inset and the table's 4px margin on both sides
@@ -567,7 +555,7 @@ table.insert(ns.tabs, { name = "Recipes", build = function(page)
         end
         Panel()
         t:SetRows(list)
-        page.count:SetText(SyncText() .. (API() and "" or "  |cffff6060(Auctionator not loaded: no prices)|r"))
+        page.count:SetText(API() and "" or "|cffff6060(Auctionator not loaded: no prices)|r")   -- last sync: window header (ns.SyncText)
     end
     page.Refresh = function() justHidden = {}; Refresh() end
 
