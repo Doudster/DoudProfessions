@@ -10,7 +10,7 @@ local _, FT = ...
 FT.Module("Professions", function(...)
 local ADDON, ns = ...
 
-local LONG, SOON, SHOW, SALT = 3600, 900, 3 * 3600, 15846
+local LONG, SOON, SHOW, SALT, WRAP = 3600, 900, 3 * 3600, 15846, 2 ^ 32 / 1000
 local said, ticker, page, bar, skillOf = {}, nil, nil, nil, nil
 
 local function Label(name) return name:match("^(.-):") or name end
@@ -32,6 +32,7 @@ end
 
 local function Put(label, start, dur)
     if not (start and dur and start > 0 and dur >= LONG) then return end
+    while start > GetTime() do start = start - WRAP end    -- start counter wrapped (PC up 49.7+ days)
     local c = ns.Char()
     c.cds = c.cds or {}
     c.cds[label .. "|" .. math.floor(dur + 0.5)] = math.floor(time() + start + dur - GetTime() + 0.5)
@@ -131,10 +132,10 @@ local function Tracker(rows)
 end
 
 function ns.CheckCooldowns()
-    if page and page:IsVisible() then page.Refresh() end
     local now, me, ready, soon, near = time(), ns.CharKey(), {}, {}, {}
     for key, c in pairs(ns.db.cdOff and {} or ns.db.chars) do
         for k, t in pairs(c.cds or {}) do
+            if t - now > 30 * 86400 then t = math.floor(t - WRAP + 0.5); c.cds[k] = t end    -- saved before the wrap fix
             local label = k:match("^(.-)|")
             local name = label .. (key ~= me and " (" .. ns.CharName(key, c) .. ")" or "")
             if t - now < SHOW then near[#near + 1] = { label = label, name = name, t = t } end
@@ -148,6 +149,7 @@ function ns.CheckCooldowns()
             end
         end
     end
+    if page and page:IsVisible() then page.Refresh() end
     table.sort(near, function(a, b) return a.t < b.t end)
     Tracker(near)
     table.sort(ready); table.sort(soon)
@@ -198,7 +200,9 @@ table.insert(ns.tabs, { name = "Cooldowns", build = function(p)
         kb:SetChecked(not ns.db.cdOff)
         local list = {}
         for key, c in pairs(ns.db.chars) do
-            for k, v in pairs(c.cds or {}) do list[#list + 1] = { key = key, c = c, k = k, name = k:match("^(.-)|"), t = v } end
+            for k, v in pairs(c.cds or {}) do
+                if v - time() > 30 * 86400 then v = math.floor(v - WRAP + 0.5); c.cds[k] = v end
+                list[#list + 1] = { key = key, c = c, k = k, name = k:match("^(.-)|"), t = v } end
         end
         t:SetRows(list)
     end

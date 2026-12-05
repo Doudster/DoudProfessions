@@ -50,21 +50,23 @@ end
 ns.ItemSell = ItemSell
 
 -- cost (all reagents, nil if any is unpriced), sell (AH price x output count), margin = the better of sell after the AH cut
--- and the vendor sell price (x output count) - cost (the gold one craft makes), pct = margin / cost * 100
+-- and the vendor sell price (x output count) - cost (the gold one craft makes), pct = margin / cost * 100,
+-- part = the priced reagents' sum when some are unpriced (nil otherwise; shown orange, never used for margins)
 function ns.Calc(r)
-    local cost = 0
+    local cost, unpriced = 0, false
     for i = 5, #r, 2 do
         local p = ns.ReagentPrice(r[i])
-        if not p then cost = nil break end
-        cost = cost + p * r[i + 1]
+        if p then cost = cost + p * r[i + 1] else unpriced = true end
     end
+    local part = unpriced and cost > 0 and cost or nil
+    if unpriced then cost = nil end
     local sell = r[3] ~= 0 and ns.AHPrice(r[3])
     sell = sell and sell * r[4] or nil
     local v = r[3] ~= 0 and ItemSell(r[3])
     local best = sell and sell * (1 - AH_CUT)
     if v and (not best or v * r[4] > best) then best = v * r[4] end
     local margin = cost and best and best - cost
-    return cost, sell, margin, margin and cost > 0 and margin / cost * 100 or nil
+    return cost, sell, margin, margin and cost > 0 and margin / cost * 100 or nil, part
 end
 
 -- static data with live scans on top (the live client is the truth when it differs)
@@ -125,6 +127,8 @@ ns.On("TRADE_SKILL_LIST_UPDATE", Later)
 
 local function Pct(v) return v and ("%d%%"):format(math.floor(v + 0.5)) or "|cff808080?|r" end
 local function Cell(key) return function(rec) return ns.Money(rec[key]) end end
+local PART = "|cffff9900"    -- partial craft cost (some reagents unpriced)
+local function CostCell(rec) return rec.part and ns.Money(rec.part, PART) .. PART .. "+|r" or ns.Money(rec.cost) end
 local HIGHLIGHT = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 local function Val(key) return function(rec) return rec[key] end end
 local GREEN, RED = "|cff40ff40", "|cffff4040"
@@ -216,7 +220,8 @@ local function Tip(rec)
     if rec.kind then return end
     local r, G = rec.r, GameTooltip
     G:AddLine(" ")
-    G:AddDoubleLine("Craft cost", ns.Money(rec.cost))
+    G:AddDoubleLine("Craft cost", CostCell(rec))
+    if rec.part then G:AddLine("Some reagents have no price: partial cost", 1, 0.6, 0) end
     if r[3] ~= 0 then
         G:AddDoubleLine("Sell (AH)", ns.Money(rec.sell) .. (rec.sell and (Stale(r[3]) and "  |cffff9900" or "  |cff909090") .. AgeText(r[3]) .. "|r" or ""))
         local v = VSell(rec)
@@ -303,7 +308,7 @@ table.insert(ns.tabs, { name = "Recipes", build = function(page)
                 return { "Interface\\Icons\\" .. (ICONS[r[1]] or "INV_Misc_QuestionMark"),
                     (r[3] ~= 0 and ns.ItemIcon(r[3]) or r[3] == 0 and SpellIcon(rec.id)) or QMARK }
             end },
-        { title = "Craft cost", width = COLW[4], right = true, desc = true, value = Val("cost"), text = Cell("cost") },
+        { title = "Craft cost", width = COLW[4], right = true, desc = true, value = function(rec) return rec.cost or rec.part end, text = CostCell },
         { title = "Sell", width = COLW[5], right = true, desc = true, mat = true, value = function(rec) return (Shown(rec)) end,
             text = function(rec)    -- AH price (+ "!" when old), or the vendor's with a vendor mark (green: beats the craft cost)
                 local v, vend = Shown(rec)
@@ -511,12 +516,12 @@ table.insert(ns.tabs, { name = "Recipes", build = function(page)
             b.total:SetText(ns.Money(p and p * q * nCraft) .. (p and not VendorPrice(id) and Stale(id) and STALE or ""))
             b:Show()
         end
-        local cost = ns.Calc(r)
+        local cost, _, _, _, part = ns.Calc(r)
         page.total = cost and cost * nCraft
         local y = -4 - n * 18
         sep:ClearAllPoints(); sep:SetPoint("TOPLEFT", cx[4] + 4, y - 2); sep:Show()
         totL:ClearAllPoints(); totL:SetPoint("TOPLEFT", nameX, y - 6); totL:SetText("Total")
-        tot:ClearAllPoints(); tot:SetPoint("TOPLEFT", cx[4] + 4, y - 4); tot:SetText(ns.Money(page.total))
+        tot:ClearAllPoints(); tot:SetPoint("TOPLEFT", cx[4] + 4, y - 4); tot:SetText(part and ns.Money(part * nCraft, PART) .. PART .. "+|r" or ns.Money(page.total))
         P:SetHeight(math.max(32 + n * 18, 66))
     end
     local queued    -- item data arrived: repaint once (icons, colours, names)
@@ -535,8 +540,8 @@ table.insert(ns.tabs, { name = "Recipes", build = function(page)
             if (next(skills) == nil or skills[r[1]]) and (q == "" or r[2]:lower():find(q, 1, true))
                 and (showHidden or not ns.db.hidden[id] or justHidden[id]) and (not favOnly or ns.db.fav[id])
                 and not (ns.db.hideUnknown and Unknown(id, r[1])) then
-                local cost, sell, margin, pct = ns.Calc(r)
-                if not vendorOnly or (VSell({ r = r }) or 0) > (cost or math.huge) then list[#list + 1] = { id = id, r = r, cost = cost, sell = sell, margin = margin, pct = pct, diff = Diff(rk[r[1]], ns.SkillUp[id]) } end
+                local cost, sell, margin, pct, part = ns.Calc(r)
+                if not vendorOnly or (VSell({ r = r }) or 0) > (cost or math.huge) then list[#list + 1] = { id = id, r = r, cost = cost, part = part, sell = sell, margin = margin, pct = pct, diff = Diff(rk[r[1]], ns.SkillUp[id]) } end
             end
         end
         local first, seen, mats = nil, {}, {}
