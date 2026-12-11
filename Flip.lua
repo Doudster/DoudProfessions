@@ -29,6 +29,15 @@ function ns.FlipItems()
         local m = type(d) == "table" and d.m
         if id and m and m > 0 and (not best[id] or m < best[id]) then best[id] = m end
     end
+    -- Advanced Market Tool items: its lowest buyout when Auctionator has none or AMT saw it after Auctionator's newest
+    -- scan. Read straight from its saved data: per-item API lookups over a realm-wide list ran past the script time limit.
+    local amt = AdvancedMarketTool and AdvancedMarketTool.market and AdvancedMarketTool.market.items
+    local aucScan = ns.AucScanTime and ns.AucScanTime() or 0
+    for id, it in pairs(type(amt) == "table" and amt or {}) do
+        local c = type(id) == "number" and type(it) == "table" and it.cur
+        local p = type(c) == "table" and (c.min or c.m)
+        if type(p) == "number" and p > 0 and (not best[id] or (tonumber(c.ts) or 0) > aucScan) then best[id] = math.floor(p) end
+    end
     for id, ah in pairs(best) do
         local r = { id = id, ah = ah, kind = "Vendor", value = ns.ItemSell(id) or 0, all = true }
         local g = Gear(id)
@@ -65,8 +74,8 @@ table.insert(ns.tabs, { name = "Flip", build = function(page)
     page.Refresh = function()
         local list = ns.FlipItems()
         t:SetRows(list)
-        note:SetText(Auctionator and Auctionator.Database
-            and ("%d items on the AH under their vendor or disenchant value, from Auctionator's last scan. |cff808080(scan again to check they're still up)|r"):format(#list)
+        note:SetText((Auctionator and Auctionator.Database or AdvancedMarketTool)
+            and ("%d items on the AH under their vendor or disenchant value, from the last AH scan. |cff808080(scan again to check they're still up)|r"):format(#list)
             or "|cffff6060Auctionator not loaded: no AH prices.|r")
     end
     local queued    -- item info arriving in bursts: one refresh a second

@@ -137,6 +137,8 @@ end
 
 -- an item's own auction price (by link first: gear is priced per item level), nil unknown
 local function ItemAH(r)
+    local q = ns.AMTNewer(r.id)
+    if q then return q end
     local api = Auctionator and Auctionator.API and Auctionator.API.v1
     if api and r.link and api.GetAuctionPriceByItemLink then
         local ok, p = pcall(api.GetAuctionPriceByItemLink, "DoudUI", r.link)

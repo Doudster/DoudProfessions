@@ -11,10 +11,39 @@ local AH_CUT = 0.05      -- auction house cut on sales
 local CALLER = "DoudUI"   -- Auctionator API caller id
 
 local function API() return Auctionator and Auctionator.API and Auctionator.API.v1 end
-function ns.AHPrice(id)
+-- days since Auctionator saw the item on the AH (nil: never or over 21 days)
+local function AucAge(id)
     local api = API()
-    return api and api.GetAuctionPriceByItemID(CALLER, id) or nil
+    local ok, d = pcall(function() return api and api.GetAuctionAgeByItemID(CALLER, id) end)
+    return ok and d or nil
 end
+-- newest of Auctionator and Advanced Market Tool (realm-wide shared prices): price, age in days. Without Auctionator,
+-- AMT answers Auctionator.API.v1 itself, so both sides are the same price. Same day: Auctionator's.
+-- Pick results are kept for the current frame: a Recipes refresh asks price + age of the same reagents thousands of
+-- times (Auctionator's age lookup is slow), which ran past the script time limit.
+local cache, cacheAt = {}, nil
+local Lookup
+local function Pick(id)
+    local now = GetTime and GetTime()
+    if not now then return Lookup(id) end
+    if now ~= cacheAt then cache, cacheAt = {}, now end
+    local c = cache[id]
+    if not c then c = { Lookup(id) }; cache[id] = c end
+    return c[1], c[2], c[3]
+end
+function Lookup(id)
+    local api, amt = API(), AdvancedMarketTool and AdvancedMarketTool.API
+    local p, d = api and api.GetAuctionPriceByItemID(CALLER, id) or nil, nil
+    if p then d = AucAge(id) end
+    local q = amt and amt.GetPrice and amt.GetPrice(id)
+    if not q then return p, d end
+    local e = math.floor((amt.GetPriceAge(id) or 0) / 86400)
+    if not p or e < (d or 99) then return q, e, true end
+    return p, d
+end
+function ns.AHPrice(id) return (Pick(id)) end
+-- Advanced Market Tool's price when it is the newer one, else nil (callers keep their own Auctionator lookup)
+function ns.AMTNewer(id) local p, _, amt = Pick(id) return amt and p or nil end
 -- vendor unit price of a reagent (Auctionator's merchant cache, else our vendor list)
 local function VendorPrice(id)
     local api = API()
@@ -23,12 +52,8 @@ end
 ns.VendorPrice = VendorPrice
 -- a reagent's unit cost: vendor price, else the AH price
 function ns.ReagentPrice(id) return VendorPrice(id) or ns.AHPrice(id) end
--- days since Auctionator saw the item on the AH (nil: never or over 21 days)
-function ns.PriceAge(id)
-    local api = API()
-    local ok, d = pcall(function() return api and api.GetAuctionAgeByItemID(CALLER, id) end)
-    return ok and d or nil
-end
+-- days since the picked price was seen on the AH (nil: never or over 21 days)
+function ns.PriceAge(id) return select(2, Pick(id)) end
 local STALE = " |cffff9900!|r"    -- after an AH price older than 3 days
 local function Stale(id) return ns.AHPrice(id) and not ((ns.PriceAge(id) or 99) <= 3) end
 local function AgeText(id)    -- "today" / "1 day old" / "N days old" / ">21 days old" (Auctionator's cutoff)

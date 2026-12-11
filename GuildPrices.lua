@@ -27,6 +27,7 @@ local function OwnScan()
     if type(v) == "table" then for _, k in ipairs(SCANS) do if type(v[k]) == "number" and v[k] > best then best = v[k] end end end
     return best
 end
+ns.AucScanTime = OwnScan
 local function ScanTime() return math.max(OwnScan(), ns.db and ns.db.guildScan or 0) end
 
 -- newest price of id and when it was seen; ours wins ties
@@ -63,7 +64,11 @@ end
 
 -- "last sync 5 min" (+ "guild" when a mate's scan is the newest) for the window header
 function ns.SyncText()
-    local own, best = OwnScan(), ScanTime()
+    -- Advanced Market Tool: its own last full scan or the newest shared scan it received whole
+    local m = AdvancedMarketTool and AdvancedMarketTool.market
+    local amt = type(m) == "table" and math.max(tonumber(m.lastFull) or 0, tonumber(m.syncedTo) or 0) or 0
+    local own = math.max(OwnScan(), amt)
+    local best = math.max(own, ScanTime())
     if best == 0 then return "|cffff4040last sync never|r" end
     local d = math.max(0, time() - best)
     local col = d > 3600 and "|cffff4040" or d > 1800 and "|cffff9900" or "|cff909090"

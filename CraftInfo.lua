@@ -26,7 +26,7 @@ function ns.CraftValueLines(form)
     local id = out.itemID or C_Item.GetItemInfoInstant(link)
     local count = form.recipeSchematic and form.recipeSchematic.quantityMin or 1
     local cost = ci.CalculateCraftCost(C_TradeSkillUI.GetRecipeSchematic(info.recipeID, false, form:GetCurrentRecipeLevel()), tx)
-    local ah = api.GetAuctionPriceByItemLink(AUCTIONATOR_L_REAGENT_SEARCH, link)
+    local ah = id and ns.AMTNewer(id) or api.GetAuctionPriceByItemLink(AUCTIONATOR_L_REAGENT_SEARCH, link)
     sell = sell or ns.ItemSell(id)
     local t = {
         Line("Vendor:", sell and sell * count, cost),

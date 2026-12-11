@@ -24,16 +24,23 @@ function ns.On(e, fn)
     table.insert(handlers[e], fn)
 end
 
-function ns.CharKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
+-- Forever names have a surname ("Doud Mage", "Doud Priest"): UnitName's 2nd return; without it alts sharing a first name collide
+function ns.CharKey()
+    local n, s = UnitName("player")
+    if s and s ~= "" and RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then n = n .. " " .. s end
+    return (n or "?") .. "-" .. (GetRealmName() or "?")
+end
 function ns.Char()
     local k = ns.CharKey()
     local c = ns.db.chars[k] or {}
     ns.db.chars[k] = c
     if not ns.merged then   -- same name on another realm = same character: fold it into this one (this one wins)
         ns.merged = true
-        local n = k:match("^(.-)%-")
+        local n, plain, cls = k:match("^(.-)%-"), UnitName("player"), select(2, UnitClass("player"))
         for k2, o in pairs(ns.db.chars) do
-            if k2 ~= k and k2:match("^(.-)%-") == n then
+            local n2 = k2:match("^(.-)%-")
+            -- old surname-less key ("Doud-"): shared by every Doud, so only the one of the same class takes it
+            if k2 ~= k and (n2 == n or (n2 == plain and n ~= plain and (o.class == nil or o.class == cls))) then
                 for f, v in pairs(o) do
                     local mine = c[f]
                     if mine == nil then c[f] = v
@@ -582,7 +589,7 @@ function ns.Panel(page)
     b:SetScript("OnClick", function() ns.Toggle() end)
     local fs = page:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")   -- help text, like the other pages
     fs:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -12); fs:SetWidth(460); fs:SetJustifyH("LEFT")
-    fs:SetText("Also a tab on the profession window. Prices: Auctionator.")
+    fs:SetText("Also a tab on the profession window. Prices: Auctionator + Advanced Market Tool.")
 end
 
 -- minimap button (named *Button* child of Minimap, so MinimapTweaks' button collector picks it up): click toggles the

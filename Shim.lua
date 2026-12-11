@@ -15,6 +15,11 @@ function FT.InitDB(name, DEFAULTS)
     for k, v in pairs(DEFAULTS) do if db[k] == nil then db[k] = v end end
     return db
 end
+function FT.IsSecret(...)   -- copy of DoudUI Core.lua's ns.IsSecret
+    if not issecretvalue then return false end
+    for i = 1, select("#", ...) do if issecretvalue((select(i, ...))) then return true end end
+    return false
+end
 function FT.Section(page, y, text)
     local fs = page:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     fs:SetPoint("TOPLEFT", 16, y); fs:SetText(text)
@@ -108,8 +113,17 @@ SlashCmdList.DOUDPROFESSIONS = Toggle   -- GuildPrices.lua replaces it with one 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:SetScript("OnEvent", function(self, _, name)
+    -- DoudUI also saves ProfessionsDB and loads after us: its copy (always the newest, DoudUI runs on every character)
+    -- replaces ours, so follow it or we'd show stale data (cooldowns "Ready" that aren't) and lose what we save
+    if not chunks then
+        local old = ns.db
+        if old and _G.ProfessionsDB and _G.ProfessionsDB ~= old then
+            ns.db = FT.InitDB("ProfessionsDB", old)   -- old fills only what DoudUI's copy lacks (defaults)
+            self:UnregisterEvent("ADDON_LOADED")
+        end
+        return
+    end
     if name ~= ADDON then return end
-    self:UnregisterEvent("ADDON_LOADED")
     local ok, err = true, nil
     for _, chunk in ipairs(chunks) do
         ok, err = pcall(chunk, "Professions", ns)

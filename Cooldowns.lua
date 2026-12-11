@@ -31,7 +31,7 @@ local function Count(id)
 end
 
 local function Put(label, start, dur)
-    if not (start and dur and start > 0 and dur >= LONG) then return end
+    if FT.IsSecret(start, dur) or not (start and dur and start > 0 and dur >= LONG) then return end   -- secret = unreadable now; next scan saves it
     while start > GetTime() do start = start - WRAP end    -- start counter wrapped (PC up 49.7+ days)
     local c = ns.Char()
     c.cds = c.cds or {}

@@ -144,7 +144,10 @@ table.insert(ns.tabs, { name = "Materials", build = function(page)
         t:SetRows(list)
         note:SetText(("%d items (no gear, no quest items), per unit. Shift+click: search the AH."):format(#list)
             .. (Auctionator and "" or "  |cffff6060Auctionator not loaded: no AH prices.|r")
-            .. (ns.ForeverDB() and "  |cff808080Sources: ForeverDB.|r" or "  |cff808080Install ForeverDB for Forever sources + items.|r"))
+            .. (ns.ForeverDB() and "  |cff808080Sources: ForeverDB.|r"
+                -- ponytail: ForeverDB 0.90 keeps its data addon-private (no global table): nothing to read until it shares one again
+                or C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("ForeverDB") and "  |cff808080Sources: classic data (ForeverDB no longer shares its data).|r"
+                or "  |cff808080Install ForeverDB for Forever sources + items.|r"))
     end
     local queued    -- item info arriving in bursts: one refresh a second (as Flip)
     ns.On("GET_ITEM_INFO_RECEIVED", function(_, ok)
